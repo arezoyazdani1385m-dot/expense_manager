@@ -1,0 +1,252 @@
+import pymysql
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+DB_HOST = os.getenv("DB_HOST")
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
+DB_NAME = os.getenv("DB_NAME")
+
+def get_connection():
+    return pymysql.connect(
+        host=DB_HOST,
+        user=DB_USER,
+        password=DB_PASSWORD,
+        database=DB_NAME,
+        charset="utf8mb4"
+    )
+
+def show_expenses():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.execute("""
+           SELECT expenses.id, expenses.amount, expenses.description,
+           expenses.date, categories.name
+           FROM expenses
+           JOIN categories
+           ON expenses.category_id = categories.id
+    """)
+        results = cursor.fetchall()
+
+        for row in results:
+            print("شناسه:", row[0])
+            print("مبلغ:", row[1])
+            print("توضیحات:", row[2])
+            print("تاریخ:", row[3])
+            print(" دسته‌بندی:", row[4])
+            print("--------------------")
+    except Exception as error:
+        print("خطا در نمایش هزینه‌ها:", error)
+
+    finally:
+    
+        if cursor is not None:
+           cursor.close()
+
+        if connection is not None:
+           connection.close()
+
+def show_menu():
+    print("========== مدیریت هزینه‌ها ==========")
+    print("1. نمایش هزینه‌ها")
+    print("2. ثبت هزینه جدید")
+    print("3. ویرایش هزینه")
+    print("4. حذف هزینه")
+    print("5. خروج")
+
+def add_expense():
+
+    connection = None
+    cursor = None
+    try:
+
+        while True:
+            try:
+                amount =int(input("مبلغ هزینه را وارد کنید: "))
+                if amount > 0:
+                    break
+                else:
+                    print("مبلغ باید بیشتر از صفر باشد.")
+            except ValueError:
+                    print("لطفاً مبلغ را به‌صورت عدد وارد کنید.")
+
+        description = input("توضیحات هزینه را وارد کنید: ")
+
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.execute("SELECT id FROM categories")
+        categories = cursor.fetchall()
+        valid_categories = [category[0] for category in categories]
+        print("شناسه‌های معتبر:", valid_categories)
+
+
+        while True:
+
+             try:
+                category_id =int(input("شناسه دسته‌بندی را وارد کنید: "))
+                if category_id in valid_categories:
+                    break
+                else:
+                    print("شناسه دسته بندی معتبر نیست")
+             except ValueError:
+                    print("لطفا شناسه را به صورت عدد وارد کنید")        
+    
+        cursor.execute(
+            "INSERT INTO expenses (amount, description, category_id) VALUES (%s, %s, %s)",
+            (amount, description, category_id)
+        )
+        connection.commit()
+        print("هزینه با موفقیت ثبت شد.")
+
+    except Exception as error:
+        print("خطا در ثبت هزینه:", error)     
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None:
+            connection.close()
+
+def edit_expense():
+    connection = None
+    cursor = None
+
+    while True:
+        try:
+            expense_id = int(input("شناسه هزینه‌ای که می‌خواهید ویرایش کنید: "))
+            break
+        except ValueError:
+            print("لطفاً شناسه را به‌صورت عدد وارد کنید.")
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+        "SELECT * FROM expenses WHERE id = %s",
+        (expense_id,)
+)
+        expense = cursor.fetchone()
+        if expense is None:
+            print("هزینه‌ای با این شناسه پیدا نشد.")
+        else:
+            print("مبلغ فعلی:", expense[1])
+            print("توضیحات فعلی:", expense[2])
+            print("تاریخ:", expense[3])
+            print("شناسه دسته‌بندی:", expense[4])
+
+            cursor.execute("SELECT id, name FROM categories")
+            categories = cursor.fetchall()
+
+            for category in categories:
+                print(category[0], "-", category[1])
+            valid_categories = [category[0] for category in categories]
+            while True:
+                try:
+                    new_category_id = int(input("شناسه دسته‌بندی جدید را وارد کنید: "))
+                    if new_category_id in valid_categories:
+                        break
+                    else:
+                        print("شناسه دسته‌بندی معتبر نیست.")
+                except ValueError:
+                    print("لطفاً شناسه را به‌صورت عدد وارد کنید.")
+
+
+
+            while True:
+                try:
+                    new_amount = int(input("مبلغ جدید را وارد کنید: "))
+                    if new_amount > 0:
+                        break
+                    else:
+                        print("مبلغ باید بیشتر از صفر باشد.")
+                except ValueError:
+                        print("لطفاً مبلغ را به‌صورت عدد وارد کنید.")
+
+            new_description = input("توضیحات جدید را وارد کنید: ")
+            cursor.execute(
+                "UPDATE expenses SET amount = %s, description = %s, category_id = %s WHERE id = %s",
+                (new_amount, new_description,new_category_id, expense_id)
+            )
+            connection.commit()
+            print("هزینه با موفقیت ویرایش شد.")
+
+    except Exception as error:
+        print("خطا در ویرایش هزینه:", error)
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None:
+            connection.close()
+
+
+def delete_expense():
+    connection = None
+    cursor = None
+
+    while True:
+        try:
+            expense_id = int(input("شناسه هزینه‌ای که می‌خواهید حذف کنید: "))
+            break
+        except ValueError:
+            print("لطفاً شناسه را به‌صورت عدد وارد کنید.")
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+            "SELECT * FROM expenses WHERE id = %s",
+            (expense_id,)
+        )
+        expense = cursor.fetchone()
+        if expense is None:
+            print("هزینه‌ای با این شناسه پیدا نشد.")
+        else:
+            print("هزینه موردنظر پیدا شد.")
+
+            cursor.execute(
+                "DELETE FROM expenses WHERE id = %s",
+                (expense_id,)
+                )
+            connection.commit()
+            print("هزینه با موفقیت حذف شد.")
+
+    except Exception as error:
+        print("خطا در حذف هزینه:", error)
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None:
+            connection.close()
+
+
+
+while True:
+    show_menu()
+    choice = input("انتخاب شما: ")
+    if choice == "1":
+        show_expenses()
+    elif choice == "2":
+        add_expense()  
+    elif choice == "3":
+        edit_expense()  
+    elif choice == "4":
+        delete_expense()        
+    elif choice == "5":
+        print("خروج از برنامه...")
+        break
+
+
+
