@@ -188,7 +188,157 @@ def manage_categories():
             break
 
         else:
-            print("انتخاب نامعتبر است.")           
+            print("انتخاب نامعتبر است.") 
+
+def filter_by_category():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        show_categories()
+
+        category_id = int(input("شناسه دسته‌بندی را وارد کنید: "))
+
+        cursor.execute(
+            """
+            SELECT expenses.id, expenses.amount, expenses.description,
+                   expenses.date, categories.name
+            FROM expenses
+            JOIN categories
+            ON expenses.category_id = categories.id
+            WHERE expenses.category_id = %s
+            """,
+            (category_id,)
+        )
+
+        results = cursor.fetchall()
+
+        if not results:
+            print("هزینه‌ای در این دسته‌بندی پیدا نشد.")
+
+        for row in results:
+            print("شناسه:", row[0])
+            print("مبلغ:", row[1])
+            print("توضیحات:", row[2])
+            print("تاریخ:", row[3])
+            print("دسته‌بندی:", row[4])
+            print("--------------------")
+
+    except ValueError:
+        print("لطفاً شناسه را به‌صورت عدد وارد کنید.")
+
+    except Exception as error:
+        print("خطا در فیلتر هزینه‌ها:", error)
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None:
+            connection.close()    
+
+def filter_by_date():
+    connection = None
+    cursor = None
+
+    try:
+        start_date = input("تاریخ شروع را وارد کنید (YYYY-MM-DD): ")
+        end_date = input("تاریخ پایان را وارد کنید (YYYY-MM-DD): ")
+
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            SELECT expenses.id, expenses.amount, expenses.description,
+                   expenses.date, categories.name
+            FROM expenses
+            JOIN categories
+            ON expenses.category_id = categories.id
+            WHERE expenses.date BETWEEN %s AND %s
+            """,
+            (start_date, end_date)
+        )
+
+        results = cursor.fetchall()
+
+        if not results:
+            print("هزینه‌ای در این بازه زمانی پیدا نشد.")
+
+        for row in results:
+            print("شناسه:", row[0])
+            print("مبلغ:", row[1])
+            print("توضیحات:", row[2])
+            print("تاریخ:", row[3])
+            print("دسته‌بندی:", row[4])
+            print("--------------------")
+
+    except Exception as error:
+        print("خطا در فیلتر هزینه‌ها:", error)
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None:
+            connection.close()  
+
+def show_reports():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+        cursor.execute("SELECT SUM(amount) FROM expenses")
+        total = cursor.fetchone()
+        cursor.execute("""
+        SELECT categories.name, SUM(expenses.amount)
+        FROM expenses
+        JOIN categories
+        ON expenses.category_id = categories.id
+        GROUP BY categories.id, categories.name
+        """)
+
+        results = cursor.fetchall()
+        
+        print("\nمجموع هزینه‌ها به تفکیک دسته‌بندی:")
+
+        for row in results:
+            print(row[0], ":", row[1])
+        print("مجموع کل هزینه‌ها:", total[0])
+
+        cursor.execute("SELECT AVG(amount) FROM expenses")
+        average = cursor.fetchone()
+        print("میانگین هزینه‌ها:", average[0])
+
+        cursor.execute("SELECT MAX(amount) FROM expenses")
+        maximum = cursor.fetchone()
+        print("بیشترین هزینه:", maximum[0])
+
+        cursor.execute("""
+            SELECT categories.name, SUM(expenses.amount)
+            FROM expenses
+            JOIN categories ON expenses.category_id = categories.id
+            GROUP BY categories.id, categories.name
+            ORDER BY SUM(expenses.amount) DESC
+            LIMIT 1
+        """)
+        top_category = cursor.fetchone()
+        print("پرخرج‌ترین دسته‌بندی:", top_category[0], "-", top_category[1])
+
+    except Exception as error:
+         print("خطا در تهیه گزارش:", error)
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None:
+            connection.close()    
 
 def show_menu():
     print("========== مدیریت هزینه‌ها ==========")
@@ -197,7 +347,10 @@ def show_menu():
     print("3. ویرایش هزینه")
     print("4. حذف هزینه")
     print("5. مدیریت دسته‌بندی‌ها")
-    print("6. خروج")
+    print("6. فیلتر هزینه‌ها بر اساس دسته‌بندی")
+    print("7.فیلتر هزینه‌ها بر اساس بازه زمانی")
+    print("8. گزارش‌گیری")
+    print("9. خروج")
 
 def add_expense():
 
@@ -374,20 +527,23 @@ def delete_expense():
 while True:
     show_menu()
     choice = input("انتخاب شما: ")
+
     if choice == "1":
         show_expenses()
     elif choice == "2":
-        add_expense()  
+        add_expense()
     elif choice == "3":
-        edit_expense()  
+        edit_expense()
     elif choice == "4":
-        delete_expense()        
+        delete_expense()
     elif choice == "5":
         manage_categories()
     elif choice == "6":
+        filter_by_category()
+    elif choice == "7":
+        filter_by_date()
+    elif choice == "8":
+        show_reports()
+    elif choice == "9":
         print("خروج از برنامه...")
         break
-
-
-
-
