@@ -53,13 +53,151 @@ def show_expenses():
         if connection is not None:
            connection.close()
 
+
+def show_categories():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.execute("SELECT id, name FROM categories")
+        categories = cursor.fetchall()
+
+        for category in categories:
+            print("شناسه:", category[0])
+            print("نام دسته‌بندی:", category[1])
+            print("--------------------")
+
+    except Exception as error:
+        print("خطا در نمایش دسته‌بندی‌ها:", error)
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None:
+            connection.close()
+
+
+def category_menu():
+    print("========== مدیریت دسته‌بندی‌ها ==========")
+    print("1. نمایش دسته‌بندی‌ها")
+    print("2. افزودن دسته‌بندی")
+    print("3. تغییر نام دسته‌بندی")
+    print("4. بازگشت به منوی اصلی")
+
+def add_category():
+    connection = None
+    cursor = None
+
+    try:
+        name = input("نام دسته‌بندی جدید را وارد کنید: ").strip()
+
+        if not name:
+            print("نام دسته‌بندی نمی‌تواند خالی باشد.")
+            return
+
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+            "INSERT INTO categories (name) VALUES (%s)",
+            (name,)
+        )
+
+        connection.commit()
+        print("دسته‌بندی با موفقیت اضافه شد.")
+
+    except Exception as error:
+        print("خطا در افزودن دسته‌بندی:", error)
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None:
+            connection.close()
+
+def edit_category():
+    connection = None
+    cursor = None
+
+    try:
+        show_categories()
+
+        category_id = int(input("شناسه دسته‌بندی موردنظر را وارد کنید: "))
+
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+            "SELECT id FROM categories WHERE id = %s",
+            (category_id,)
+        )
+
+        category = cursor.fetchone()
+
+        if category is None:
+            print("دسته‌بندی موردنظر پیدا نشد.")
+            return
+
+        new_name = input("نام جدید دسته‌بندی را وارد کنید: ").strip()
+
+        if not new_name:
+            print("نام دسته‌بندی نمی‌تواند خالی باشد.")
+            return
+
+        cursor.execute(
+            "UPDATE categories SET name = %s WHERE id = %s",
+            (new_name, category_id)
+        )
+
+        connection.commit()
+        print("نام دسته‌بندی با موفقیت تغییر کرد.")
+
+    except ValueError:
+        print("لطفاً شناسه را به‌صورت عدد وارد کنید.")
+
+    except Exception as error:
+        print("خطا در تغییر نام دسته‌بندی:", error)
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None:
+            connection.close()
+
+def manage_categories():
+    while True:
+        category_menu()
+        choice = input("انتخاب شما: ")
+
+        if choice == "1":
+            show_categories()
+
+        elif choice == "2":
+            add_category()
+
+        elif choice == "3":
+            edit_category()
+
+        elif choice == "4":
+            break
+
+        else:
+            print("انتخاب نامعتبر است.")           
+
 def show_menu():
     print("========== مدیریت هزینه‌ها ==========")
     print("1. نمایش هزینه‌ها")
     print("2. ثبت هزینه جدید")
     print("3. ویرایش هزینه")
     print("4. حذف هزینه")
-    print("5. خروج")
+    print("5. مدیریت دسته‌بندی‌ها")
+    print("6. خروج")
 
 def add_expense():
 
@@ -245,8 +383,11 @@ while True:
     elif choice == "4":
         delete_expense()        
     elif choice == "5":
+        manage_categories()
+    elif choice == "6":
         print("خروج از برنامه...")
         break
+
 
 
 
